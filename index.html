@@ -277,6 +277,27 @@ for(let i=1;i<=TOTAL_DAYS;i++){
   days.push({ day:i, squats: START + (i-1)*STEP });
 }
 
+// Storage helper: uses window.storage inside Claude's preview,
+// falls back to localStorage once the file is hosted elsewhere (GitHub Pages, etc.)
+const hasClaudeStorage = (typeof window.storage !== 'undefined' && window.storage && typeof window.storage.set === 'function');
+const store = {
+  async set(key, value){
+    if(hasClaudeStorage){
+      return window.storage.set(key, value);
+    }
+    localStorage.setItem(key, value);
+    return {key, value};
+  },
+  async get(key){
+    if(hasClaudeStorage){
+      return window.storage.get(key);
+    }
+    const value = localStorage.getItem(key);
+    if(value === null) return null;
+    return {key, value};
+  }
+};
+
 const grid = document.getElementById('grid');
 const globalSeriesInput = document.getElementById('globalSeries');
 
@@ -440,8 +461,8 @@ function saveState(){
   clearTimeout(saveTimeout);
   saveTimeout = setTimeout(async ()=>{
     try{
-      await window.storage.set('challenge-squats-state', JSON.stringify(state));
-      await window.storage.set('challenge-squats-global-size', String(globalSeriesSize));
+      await store.set('challenge-squats-state', JSON.stringify(state));
+      await store.set('challenge-squats-global-size', String(globalSeriesSize));
       flashStatus("Sauvegardé");
     }catch(e){
       flashStatus("Sauvegarde impossible");
@@ -454,7 +475,7 @@ function saveNotes(){
   clearTimeout(notesTimeout);
   notesTimeout = setTimeout(async ()=>{
     try{
-      await window.storage.set('challenge-squats-notes', notes);
+      await store.set('challenge-squats-notes', notes);
       flashStatus("Sauvegardé");
     }catch(e){
       flashStatus("Sauvegarde impossible");
@@ -484,15 +505,15 @@ globalSeriesInput.addEventListener('change', ()=>{
 
 async function loadAll(){
   try{
-    const res = await window.storage.get('challenge-squats-state');
+    const res = await store.get('challenge-squats-state');
     if(res && res.value) state = JSON.parse(res.value);
   }catch(e){ state = {}; }
   try{
-    const resG = await window.storage.get('challenge-squats-global-size');
+    const resG = await store.get('challenge-squats-global-size');
     if(resG && resG.value) globalSeriesSize = parseInt(resG.value, 10) || 10;
   }catch(e){ globalSeriesSize = 10; }
   try{
-    const res2 = await window.storage.get('challenge-squats-notes');
+    const res2 = await store.get('challenge-squats-notes');
     if(res2 && res2.value) notes = res2.value;
   }catch(e){ notes = ""; }
 
@@ -513,8 +534,8 @@ document.getElementById('resetBtn').addEventListener('click', async ()=>{
   notes = "";
   document.getElementById('notesArea').value = "";
   try{
-    await window.storage.set('challenge-squats-state', JSON.stringify({}));
-    await window.storage.set('challenge-squats-notes', "");
+    await store.set('challenge-squats-state', JSON.stringify({}));
+    await store.set('challenge-squats-notes', "");
   }catch(e){}
   render();
   updateProgress();
